@@ -10,11 +10,17 @@ PluginComponent {
 
     layerNamespacePlugin: "voxtype"
 
+    visible: !root.isHiddenByTimeout
+
     property string statusText: "🎙️"
+    property string statusClass: "idle"
+    property bool isHiddenByTimeout: false
 
     // Settings
     property real refreshInterval: pluginData.refreshInterval !== undefined ? pluginData.refreshInterval : 1.0
     property string iconTheme: pluginData.iconTheme !== undefined ? pluginData.iconTheme : "nerd-font"
+    property bool hideIdleOnTimeout: pluginData.hideIdleOnTimeout === "true"
+    property real idleTimeout: pluginData.idleTimeout !== undefined ? pluginData.idleTimeout : 10.0
 
     onRefreshIntervalChanged: {
         if (refreshTimer) {
@@ -24,6 +30,30 @@ PluginComponent {
 
     onIconThemeChanged: {
         fetchStatus();
+    }
+
+    onStatusClassChanged: {
+        if (statusClass === "idle") {
+            if (root.hideIdleOnTimeout) {
+                idleHideTimer.restart();
+            }
+        } else {
+            idleHideTimer.stop();
+            root.isHiddenByTimeout = false;
+        }
+    }
+
+    onHideIdleOnTimeoutChanged: {
+        if (!hideIdleOnTimeout) {
+            idleHideTimer.stop();
+            root.isHiddenByTimeout = false;
+        } else if (statusClass === "idle") {
+            idleHideTimer.restart();
+        }
+    }
+
+    onIdleTimeoutChanged: {
+        idleHideTimer.interval = idleTimeout * 1000;
     }
 
     function fontFamilyForIconTheme(theme) {
@@ -48,6 +78,7 @@ PluginComponent {
                 try {
                     const status = JSON.parse(stdout.trim());
                     root.statusText = status.text || "🎙️";
+                    root.statusClass = status.class || status.alt || "idle";
                 } catch (e) {
                     console.error("Voxtype: Failed to parse status:", e, stdout);
                 }
@@ -55,6 +86,17 @@ PluginComponent {
                 console.error("Voxtype: Command failed with exit code:", exitCode);
             }
         }, 100);
+    }
+
+    property var idleHideTimer: Timer {
+        interval: root.idleTimeout * 1000
+        running: false
+        repeat: false
+        onTriggered: {
+            if (root.hideIdleOnTimeout) {
+                root.isHiddenByTimeout = true;
+            }
+        }
     }
 
     property var refreshTimer: Timer {
@@ -71,6 +113,7 @@ PluginComponent {
 
     horizontalBarPill: Component {
         StyledText {
+
             text: root.statusText
             font.family: root.fontFamilyForIconTheme(root.iconTheme)
             font.pixelSize: Theme.fontSizeMedium
@@ -81,6 +124,7 @@ PluginComponent {
 
     verticalBarPill: Component {
         StyledText {
+
             text: root.statusText
             font.family: root.fontFamilyForIconTheme(root.iconTheme)
             font.pixelSize: Theme.fontSizeMedium

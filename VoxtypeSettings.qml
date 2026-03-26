@@ -52,4 +52,26 @@ PluginSettings {
         unit: "sec"
         leftIcon: "schedule"
     }
+
+    SelectionSetting {
+        settingKey: "hideIdleOnTimeout"
+        label: "Hide Idle Icon"
+        description: "Hide the icon when Voxtype has been idle for longer than the configured timeout."
+        options: [
+            {label: "No", value: "false"},
+            {label: "Yes", value: "true"}
+        ]
+        defaultValue: "false"
+    }
+
+    SliderSetting {
+        settingKey: "idleTimeout"
+        label: "Idle Timeout"
+        description: "Seconds of inactivity before hiding the idle icon."
+        defaultValue: 10
+        minimum: 5
+        maximum: 60
+        unit: "sec"
+        leftIcon: "timer"
+    }
 }
