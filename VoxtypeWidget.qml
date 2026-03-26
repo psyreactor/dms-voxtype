@@ -10,7 +10,7 @@ PluginComponent {
 
     layerNamespacePlugin: "voxtype"
 
-    visible: !root.isHiddenByTimeout
+    visible: !root.isHiddenByTimeout && root.statusClass !== "stopped"
 
     property string statusText: "🎙️"
     property string statusClass: "idle"
