@@ -119,18 +119,51 @@ PluginComponent {
         fetchStatus();
     }
 
+    function pillIcon() {
+        switch (root.statusClass) {
+        case "recording":
+            return "mic";
+        case "transcribing":
+            return "graphic_eq";
+        case "stopped":
+            return "mic_off";
+        default:
+            return "mic";
+        }
+    }
+
+    function pillColor() {
+        switch (root.statusClass) {
+        case "recording":
+            return Theme.error;
+        case "transcribing":
+            return Theme.primary;
+        case "stopped":
+            return Theme.error;
+        default:
+            return Theme.primary;
+        }
+    }
+
     horizontalBarPill: Component {
         Item {
-            width: textItem.implicitWidth
+            width: root.iconSize || 24
             height: parent.height
 
-            StyledText {
-                id: textItem
-                text: root.statusText
-                font.family: root.fontFamilyForIconTheme(root.iconTheme)
-                font.pixelSize: Theme.fontSizeMedium
-                color: Theme.widgetTextColor || Theme.surfaceText
+            DankIcon {
+                id: hIcon
+                name: root.pillIcon()
+                size: root.iconSize || 24
+                color: root.pillColor()
                 anchors.verticalCenter: parent.verticalCenter
+
+                SequentialAnimation on opacity {
+                    running: root.statusClass === "recording"
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1; to: 0.35; duration: 600 }
+                    NumberAnimation { from: 0.35; to: 1; duration: 600 }
+                    onRunningChanged: if (!running) hIcon.opacity = 1
+                }
             }
 
             MouseArea {
@@ -154,15 +187,22 @@ PluginComponent {
     verticalBarPill: Component {
         Item {
             width: parent.width
-            height: textItem.implicitHeight
+            height: root.iconSize || 24
 
-            StyledText {
-                id: textItem
-                text: root.statusText
-                font.family: root.fontFamilyForIconTheme(root.iconTheme)
-                font.pixelSize: Theme.fontSizeMedium
-                color: Theme.widgetTextColor || Theme.surfaceText
+            DankIcon {
+                id: vIcon
+                name: root.pillIcon()
+                size: root.iconSize || 24
+                color: root.pillColor()
                 anchors.horizontalCenter: parent.horizontalCenter
+
+                SequentialAnimation on opacity {
+                    running: root.statusClass === "recording"
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1; to: 0.35; duration: 600 }
+                    NumberAnimation { from: 0.35; to: 1; duration: 600 }
+                    onRunningChanged: if (!running) vIcon.opacity = 1
+                }
             }
 
             MouseArea {
