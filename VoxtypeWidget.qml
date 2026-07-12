@@ -146,24 +146,18 @@ PluginComponent {
     }
 
     horizontalBarPill: Component {
-        Item {
-            width: root.iconSize || 24
-            height: parent.height
+        DankIcon {
+            id: hIcon
+            name: root.pillIcon()
+            size: root.iconSize || 24
+            color: root.pillColor()
 
-            DankIcon {
-                id: hIcon
-                name: root.pillIcon()
-                size: root.iconSize || 24
-                color: root.pillColor()
-                anchors.verticalCenter: parent.verticalCenter
-
-                SequentialAnimation on opacity {
-                    running: root.statusClass === "recording"
-                    loops: Animation.Infinite
-                    NumberAnimation { from: 1; to: 0.35; duration: 600 }
-                    NumberAnimation { from: 0.35; to: 1; duration: 600 }
-                    onRunningChanged: if (!running) hIcon.opacity = 1
-                }
+            SequentialAnimation on opacity {
+                running: root.statusClass === "recording"
+                loops: Animation.Infinite
+                NumberAnimation { from: 1; to: 0.35; duration: 600 }
+                NumberAnimation { from: 0.35; to: 1; duration: 600 }
+                onRunningChanged: if (!running) hIcon.opacity = 1
             }
 
             MouseArea {
@@ -185,24 +179,18 @@ PluginComponent {
     }
 
     verticalBarPill: Component {
-        Item {
-            width: parent.width
-            height: root.iconSize || 24
+        DankIcon {
+            id: vIcon
+            name: root.pillIcon()
+            size: root.iconSize || 24
+            color: root.pillColor()
 
-            DankIcon {
-                id: vIcon
-                name: root.pillIcon()
-                size: root.iconSize || 24
-                color: root.pillColor()
-                anchors.horizontalCenter: parent.horizontalCenter
-
-                SequentialAnimation on opacity {
-                    running: root.statusClass === "recording"
-                    loops: Animation.Infinite
-                    NumberAnimation { from: 1; to: 0.35; duration: 600 }
-                    NumberAnimation { from: 0.35; to: 1; duration: 600 }
-                    onRunningChanged: if (!running) vIcon.opacity = 1
-                }
+            SequentialAnimation on opacity {
+                running: root.statusClass === "recording"
+                loops: Animation.Infinite
+                NumberAnimation { from: 1; to: 0.35; duration: 600 }
+                NumberAnimation { from: 0.35; to: 1; duration: 600 }
+                onRunningChanged: if (!running) vIcon.opacity = 1
             }
 
             MouseArea {
