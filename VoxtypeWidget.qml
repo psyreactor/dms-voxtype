@@ -89,6 +89,13 @@ PluginComponent {
         }, 100);
     }
 
+    function toggleRecording() {
+        const command = ["voxtype", "record", "toggle"];
+        Proc.runCommand("voxtype.toggle", command, (stdout, exitCode) => {
+            fetchStatus();
+        }, 100);
+    }
+
     property var idleHideTimer: Timer {
         interval: root.idleTimeout * 1000
         running: false
@@ -113,24 +120,66 @@ PluginComponent {
     }
 
     horizontalBarPill: Component {
-        StyledText {
+        Item {
+            width: textItem.implicitWidth
+            height: parent.height
 
-            text: root.statusText
-            font.family: root.fontFamilyForIconTheme(root.iconTheme)
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.widgetTextColor || Theme.surfaceText
-            anchors.verticalCenter: parent.verticalCenter
+            StyledText {
+                id: textItem
+                text: root.statusText
+                font.family: root.fontFamilyForIconTheme(root.iconTheme)
+                font.pixelSize: Theme.fontSizeMedium
+                color: Theme.widgetTextColor || Theme.surfaceText
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (mouse) => {
+                    if (mouse.button === Qt.RightButton) {
+                        const command = ["systemctl", "--user", "restart", "voxtype"];
+                        Proc.runCommand("voxtype.restart", command, () => {
+                            root.fetchStatus();
+                        }, 100);
+                    } else {
+                        root.toggleRecording();
+                    }
+                }
+            }
         }
     }
 
     verticalBarPill: Component {
-        StyledText {
+        Item {
+            width: parent.width
+            height: textItem.implicitHeight
 
-            text: root.statusText
-            font.family: root.fontFamilyForIconTheme(root.iconTheme)
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.widgetTextColor || Theme.surfaceText
-            anchors.horizontalCenter: parent.horizontalCenter
+            StyledText {
+                id: textItem
+                text: root.statusText
+                font.family: root.fontFamilyForIconTheme(root.iconTheme)
+                font.pixelSize: Theme.fontSizeMedium
+                color: Theme.widgetTextColor || Theme.surfaceText
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (mouse) => {
+                    if (mouse.button === Qt.RightButton) {
+                        const command = ["systemctl", "--user", "restart", "voxtype"];
+                        Proc.runCommand("voxtype.restart", command, () => {
+                            root.fetchStatus();
+                        }, 100);
+                    } else {
+                        root.toggleRecording();
+                    }
+                }
+            }
         }
     }
 }
