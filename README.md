@@ -7,6 +7,8 @@ A simple widget that displays the current Voxtype status icon/text in the DMS ba
 ## Features
 
 - **Status polling** using `voxtype status --format json`
+- **Live microphone equalizer** while recording — 6 bars next to the icon that move with your voice, driven by `cava` on the default input source (falls back to a synthetic animation if `cava` is not installed)
+- **Spinning icon while transcribing** — the status icon rotates during the `transcribing` state to signal that processing is in progress
 - **Configurable refresh interval** (in seconds)
 - **Configurable icon theme**, passed to Voxtype via `--icon-theme`
 - **Font mapping per theme** in the bar:
@@ -26,6 +28,10 @@ state_file = "auto"  # This is the default value
 ```
 
 For more information about Voxtype configuration, see the [Waybar integration guide](https://github.com/peteonrails/voxtype/blob/main/docs/WAYBAR.md).
+
+Optional (for the live microphone equalizer while recording):
+
+- [`cava`](https://github.com/karlstav/cava) installed and in `PATH` — used to read the default PipeWire/PulseAudio input source. Without it, the bars still animate with a synthetic fallback. Set `DMS_DISABLE_CAVA=1` to force the fallback.
 
 ## Installation
 
@@ -62,6 +68,11 @@ The widget periodically runs `voxtype status --format json --icon-theme <iconThe
   - Description: Time interval to query Voxtype status (in seconds).
   - Default: `1`
   - Range: `1`–`10`
+
+- **Recording Bars**
+  - Key: `showRecordingBars`
+  - Description: Show a live microphone equalizer next to the icon while recording.
+  - Default: `true`
 
 ## Files
 

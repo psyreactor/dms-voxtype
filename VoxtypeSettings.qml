@@ -54,6 +54,17 @@ PluginSettings {
     }
 
     SelectionSetting {
+        settingKey: "showRecordingBars"
+        label: "Recording Bars"
+        description: "Show a live microphone equalizer next to the icon while recording (requires cava; falls back to a synthetic animation)."
+        options: [
+            {label: "Yes", value: "true"},
+            {label: "No", value: "false"}
+        ]
+        defaultValue: "true"
+    }
+
+    SelectionSetting {
         settingKey: "hideIdleOnTimeout"
         label: "Hide Idle Icon"
         description: "Hide the icon when Voxtype has been idle for longer than the configured timeout."

@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -22,6 +23,32 @@ PluginComponent {
     property string iconTheme: pluginData.iconTheme !== undefined ? pluginData.iconTheme : "nerd-font"
     property bool hideIdleOnTimeout: pluginData.hideIdleOnTimeout === "true"
     property real idleTimeout: pluginData.idleTimeout !== undefined ? pluginData.idleTimeout : 10.0
+
+    function asBool(v, defaultValue) {
+        if (v === undefined || v === null)
+            return defaultValue;
+        if (typeof v === "boolean")
+            return v;
+        if (typeof v === "string")
+            return v.toLowerCase() === "true";
+        return !!v;
+    }
+
+    // Themes whose "transcribing" glyph is a spinner (safe to rotate)
+    readonly property var spinnerThemes: ["nerd-font", "material", "phosphor", "codicons"]
+    readonly property bool iconIsSpinner: root.spinnerThemes.indexOf(root.iconTheme) !== -1
+
+    // Recording equalizer (live mic level via cava)
+    property bool showRecordingBars: asBool(pluginData.showRecordingBars, true)
+    readonly property bool recording: root.statusClass === "recording"
+    property var micValues: [0, 0, 0, 0, 0, 0]
+    property bool cavaAvailable: false
+
+    readonly property int barCount: 6
+    readonly property real barMinH: 3
+    readonly property real barMaxH: root.iconSize
+
+    readonly property string _confPath: `${Paths.strip(StandardPaths.writableLocation(StandardPaths.TempLocation))}/dms-voxtype-cava-${Date.now()}-${Math.floor(Math.random() * 1000000)}.conf`
 
     onRefreshIntervalChanged: {
         if (refreshTimer) {
@@ -108,29 +135,143 @@ PluginComponent {
         onTriggered: root.fetchStatus()
     }
 
+    // Detect cava availability once (mirrors DMS CavaService)
+    Process {
+        id: cavaCheck
+        command: ["sh", "-c", "command -v cava"]
+        running: false
+        onExited: exitCode => {
+            root.cavaAvailable = exitCode === 0 && Quickshell.env("DMS_DISABLE_CAVA") !== "1";
+        }
+    }
+
+    // Live microphone equalizer: run cava on the default input source only while recording
+    Process {
+        id: micCava
+        running: root.cavaAvailable && root.showRecordingBars && root.recording
+        command: ["sh", "-c", `SRC=$(pactl get-default-source 2>/dev/null)
+cat > ${root._confPath} <<EOF
+[general]
+framerate=25
+bars=6
+autosens=1
+[input]
+method=pulse
+source=$SRC
+[output]
+method=raw
+raw_target=/dev/stdout
+data_format=ascii
+ascii_max_range=100
+channels=mono
+mono_option=average
+EOF
+exec cava -p ${root._confPath} < /dev/null`]
+
+        onRunningChanged: {
+            if (!running) {
+                root.micValues = [0, 0, 0, 0, 0, 0];
+            }
+        }
+
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: data => {
+                if (!root.recording || data.length === 0)
+                    return;
+                const parts = data.split(";");
+                if (parts.length >= 6) {
+                    root.micValues = [parseInt(parts[0], 10), parseInt(parts[1], 10), parseInt(parts[2], 10), parseInt(parts[3], 10), parseInt(parts[4], 10), parseInt(parts[5], 10)];
+                }
+            }
+        }
+    }
+
+    // Fallback: animate bars synthetically when cava is unavailable
+    Timer {
+        interval: 120
+        repeat: true
+        running: root.recording && root.showRecordingBars && !root.cavaAvailable
+        onTriggered: {
+            root.micValues = [Math.random() * 60 + 20, Math.random() * 80 + 15, Math.random() * 70 + 25, Math.random() * 80 + 15, Math.random() * 70 + 25, Math.random() * 60 + 20];
+        }
+    }
+
     Component.onCompleted: {
+        cavaCheck.running = true;
         fetchStatus();
     }
 
-    horizontalBarPill: Component {
-        StyledText {
+    component StatusIcon: StyledText {
+        id: iconText
+        text: root.statusText
+        font.family: root.fontFamilyForIconTheme(root.iconTheme)
+        font.pixelSize: root.iconSize
+        color: Theme.widgetTextColor || Theme.surfaceText
 
-            text: root.statusText
-            font.family: root.fontFamilyForIconTheme(root.iconTheme)
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.widgetTextColor || Theme.surfaceText
-            anchors.verticalCenter: parent.verticalCenter
+        // Spin the icon while transcribing to convey processing
+        RotationAnimation on rotation {
+            from: 0
+            to: 360
+            duration: 1000
+            loops: Animation.Infinite
+            running: root.statusClass === "transcribing" && root.iconIsSpinner
+            onStopped: iconText.rotation = 0
+        }
+    }
+
+    component RecordingBars: Row {
+        height: root.barMaxH
+        spacing: 2
+        visible: root.recording && root.showRecordingBars
+
+        Repeater {
+            model: root.barCount
+            delegate: Rectangle {
+                required property int index
+                width: 3
+                radius: 1.5
+                color: Theme.primary
+                anchors.verticalCenter: parent.verticalCenter
+                height: {
+                    const v = Math.min(Math.max(root.micValues[index] || 0, 0), 100);
+                    return root.barMinH + Math.sqrt(v / 100) * (root.barMaxH - root.barMinH);
+                }
+                Behavior on height {
+                    NumberAnimation {
+                        duration: Theme.shortDuration
+                        easing.type: Theme.standardEasing
+                    }
+                }
+            }
+        }
+    }
+
+    horizontalBarPill: Component {
+        Row {
+            spacing: Theme.spacingXS
+
+            StatusIcon {
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            RecordingBars {
+                anchors.verticalCenter: parent.verticalCenter
+            }
         }
     }
 
     verticalBarPill: Component {
-        StyledText {
+        Column {
+            spacing: 2
 
-            text: root.statusText
-            font.family: root.fontFamilyForIconTheme(root.iconTheme)
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.widgetTextColor || Theme.surfaceText
-            anchors.horizontalCenter: parent.horizontalCenter
+            StatusIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
+
+            RecordingBars {
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
         }
     }
 }
