@@ -89,6 +89,13 @@ PluginComponent {
         }, 100);
     }
 
+    function toggleRecording() {
+        const command = ["voxtype", "record", "toggle"];
+        Proc.runCommand("voxtype.toggle", command, (stdout, exitCode) => {
+            fetchStatus();
+        }, 100);
+    }
+
     property var idleHideTimer: Timer {
         interval: root.idleTimeout * 1000
         running: false
@@ -112,25 +119,95 @@ PluginComponent {
         fetchStatus();
     }
 
-    horizontalBarPill: Component {
-        StyledText {
+    function pillIcon() {
+        switch (root.statusClass) {
+        case "recording":
+            return "mic";
+        case "transcribing":
+            return "graphic_eq";
+        case "stopped":
+            return "mic_off";
+        default:
+            return "mic";
+        }
+    }
 
-            text: root.statusText
-            font.family: root.fontFamilyForIconTheme(root.iconTheme)
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.widgetTextColor || Theme.surfaceText
-            anchors.verticalCenter: parent.verticalCenter
+    function pillColor() {
+        switch (root.statusClass) {
+        case "recording":
+            return Theme.error;
+        case "transcribing":
+            return Theme.primary;
+        case "stopped":
+            return Theme.error;
+        default:
+            return Theme.primary;
+        }
+    }
+
+    horizontalBarPill: Component {
+        DankIcon {
+            id: hIcon
+            name: root.pillIcon()
+            size: root.iconSize || 24
+            color: root.pillColor()
+
+            SequentialAnimation on opacity {
+                running: root.statusClass === "recording"
+                loops: Animation.Infinite
+                NumberAnimation { from: 1; to: 0.35; duration: 600 }
+                NumberAnimation { from: 0.35; to: 1; duration: 600 }
+                onRunningChanged: if (!running) hIcon.opacity = 1
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (mouse) => {
+                    if (mouse.button === Qt.RightButton) {
+                        const command = ["systemctl", "--user", "restart", "voxtype"];
+                        Proc.runCommand("voxtype.restart", command, () => {
+                            root.fetchStatus();
+                        }, 100);
+                    } else {
+                        root.toggleRecording();
+                    }
+                }
+            }
         }
     }
 
     verticalBarPill: Component {
-        StyledText {
+        DankIcon {
+            id: vIcon
+            name: root.pillIcon()
+            size: root.iconSize || 24
+            color: root.pillColor()
 
-            text: root.statusText
-            font.family: root.fontFamilyForIconTheme(root.iconTheme)
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.widgetTextColor || Theme.surfaceText
-            anchors.horizontalCenter: parent.horizontalCenter
+            SequentialAnimation on opacity {
+                running: root.statusClass === "recording"
+                loops: Animation.Infinite
+                NumberAnimation { from: 1; to: 0.35; duration: 600 }
+                NumberAnimation { from: 0.35; to: 1; duration: 600 }
+                onRunningChanged: if (!running) vIcon.opacity = 1
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (mouse) => {
+                    if (mouse.button === Qt.RightButton) {
+                        const command = ["systemctl", "--user", "restart", "voxtype"];
+                        Proc.runCommand("voxtype.restart", command, () => {
+                            root.fetchStatus();
+                        }, 100);
+                    } else {
+                        root.toggleRecording();
+                    }
+                }
+            }
         }
     }
 }
