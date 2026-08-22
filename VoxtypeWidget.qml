@@ -12,10 +12,13 @@ PluginComponent {
     layerNamespacePlugin: "voxtype"
 
     _visibilityOverride: true
-    _visibilityOverrideValue: !root.isHiddenByTimeout && root.statusClass !== "stopped"
+    _visibilityOverrideValue: !root.isHiddenByTimeout && (root.meetingActive || root.statusClass !== "stopped")
 
     property string statusText: "🎙️"
     property string statusClass: "idle"
+    property bool meetingActive: false
+    property bool meetingPaused: false
+    property int meetingRequestGeneration: 0
     property bool isHiddenByTimeout: false
 
     // Settings
@@ -61,7 +64,7 @@ PluginComponent {
     }
 
     onStatusClassChanged: {
-        if (statusClass === "idle") {
+        if (statusClass === "idle" && !root.meetingActive) {
             if (root.hideIdleOnTimeout) {
                 idleHideTimer.restart();
             }
@@ -71,12 +74,24 @@ PluginComponent {
         }
     }
 
+    onMeetingActiveChanged: {
+        if (meetingActive) {
+            idleHideTimer.stop();
+            root.isHiddenByTimeout = false;
+        } else if (statusClass === "idle" && root.hideIdleOnTimeout) {
+            idleHideTimer.restart();
+        }
+    }
+
     onHideIdleOnTimeoutChanged: {
         if (!hideIdleOnTimeout) {
             idleHideTimer.stop();
             root.isHiddenByTimeout = false;
-        } else if (statusClass === "idle") {
+        } else if (statusClass === "idle" && !root.meetingActive) {
             idleHideTimer.restart();
+        } else {
+            idleHideTimer.stop();
+            root.isHiddenByTimeout = false;
         }
     }
 
@@ -116,12 +131,24 @@ PluginComponent {
         }, 100);
     }
 
+    function refreshMeeting() {
+        const requestGeneration = ++root.meetingRequestGeneration;
+        Proc.runCommand(null, ["voxtype", "meeting", "status"], (stdout, exitCode) => {
+            if (requestGeneration !== root.meetingRequestGeneration)
+                return;
+            const text = (stdout || "").toLowerCase();
+            const status = text.match(/^meeting status:\s*(recording|paused)\s*$/m);
+            root.meetingActive = exitCode === 0 && status !== null;
+            root.meetingPaused = root.meetingActive && status[1] === "paused";
+        }, 0);
+    }
+
     property var idleHideTimer: Timer {
         interval: root.idleTimeout * 1000
         running: false
         repeat: false
         onTriggered: {
-            if (root.hideIdleOnTimeout) {
+            if (root.hideIdleOnTimeout && root.statusClass === "idle" && !root.meetingActive) {
                 root.isHiddenByTimeout = true;
             }
         }
@@ -132,7 +159,10 @@ PluginComponent {
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.fetchStatus()
+        onTriggered: {
+            root.fetchStatus();
+            root.refreshMeeting();
+        }
     }
 
     // Detect cava availability once (mirrors DMS CavaService)
@@ -200,23 +230,41 @@ exec cava -p ${root._confPath} < /dev/null`]
     Component.onCompleted: {
         cavaCheck.running = true;
         fetchStatus();
+        refreshMeeting();
     }
 
-    component StatusIcon: StyledText {
-        id: iconText
-        text: root.statusText
-        font.family: root.fontFamilyForIconTheme(root.iconTheme)
-        font.pixelSize: root.iconSize
-        color: Theme.widgetTextColor || Theme.surfaceText
+    component StatusIcon: Item {
+        width: root.meetingActive ? root.iconSize : iconText.implicitWidth
+        height: root.iconSize
+        implicitWidth: root.meetingActive ? root.iconSize : iconText.implicitWidth
+        implicitHeight: root.iconSize
 
-        // Spin the icon while transcribing to convey processing
-        RotationAnimation on rotation {
-            from: 0
-            to: 360
-            duration: 1000
-            loops: Animation.Infinite
-            running: root.statusClass === "transcribing" && root.iconIsSpinner
-            onStopped: iconText.rotation = 0
+        DankIcon {
+            name: "groups"
+            size: root.iconSize
+            color: root.meetingPaused ? Theme.warning : Theme.error
+            visible: root.meetingActive
+            anchors.centerIn: parent
+        }
+
+        StyledText {
+            id: iconText
+            text: root.statusText
+            font.family: root.fontFamilyForIconTheme(root.iconTheme)
+            font.pixelSize: root.iconSize
+            color: Theme.widgetTextColor || Theme.surfaceText
+            visible: !root.meetingActive
+            anchors.centerIn: parent
+
+            // Spin the icon while transcribing to convey processing
+            RotationAnimation on rotation {
+                from: 0
+                to: 360
+                duration: 1000
+                loops: Animation.Infinite
+                running: root.statusClass === "transcribing" && root.iconIsSpinner && !root.meetingActive
+                onStopped: iconText.rotation = 0
+            }
         }
     }
 
